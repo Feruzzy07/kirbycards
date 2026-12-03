@@ -1,3 +1,4 @@
+const createError = require('http-errors');
 const {Card, Player, Deck, DeckCards} = require('../models')
 const rarities = ['Common', 'Rare', 'Epic', 'Legendary', 'DT'];
 const souls = ['Kindness', 'Bravery', 'Determination'];
@@ -31,7 +32,7 @@ module.exports.hub = function(req, res){
     res.render('hub');
 }
 module.exports.packs = function(req, res){
-    res.render('packs');
+    res.render('navbarshop/packs');
 }
 module.exports.allskins = function(req, res){
     res.render('navbarshop/allskins');
@@ -64,7 +65,7 @@ module.exports.frameskins = function(req, res){
     res.render('navbarprofile/frameskins');
 }
 module.exports.settings = function(req, res){
-    res.render('navbarprofile/settings');
+    res.redirect('/players');
 }
 module.exports.artifacts = function(req,res){
     res.render('navbarshop/artifacts');
@@ -91,9 +92,8 @@ module.exports.viewAll = async function(req, res, next){
             }
         });
     }
-    if(rarities.length > 0 && searchRandom){
-        let randomIndex = getRandomInt(rarities.length);
-        cards = [rarities[randomIndex]];
+    if(cards.length > 0 && searchRandom){
+        cards = [cards[getRandomInt(cards.length)]];
     }
     res.render('crafting', {cards, rarities:searchRarities, searchRarity, searchRandom});
 }
@@ -106,13 +106,19 @@ module.exports.viewAllDeck = async function(req, res, next){
     const player = await Player.findByPk(req.params.id,{
         include: 'cards'
     });
+    if (!player) {
+        return next(createError(404, 'Player not found'));
+    }
     const card = await Card.findByPk(req.params.id, {
         include: 'decks',
     });
 
-    const deck = await Deck.findByPk(req.params.id, {
+    let deck = await Deck.findByPk(req.params.id, {
         include: 'cards',
     });
+    if (!deck) {
+        deck = { id: req.params.id, cards: [] };
+    }
     const cards2 = await Card.findAll();
     let availableCards = [];
     for (let i=0; i<cards2.length; i++){
@@ -137,9 +143,8 @@ module.exports.viewAllDeck = async function(req, res, next){
             }
         });
     }
-    if(rarities.length > 0 && searchRandom){
-        let randomIndex = getRandomInt(rarities.length);
-        cards = [rarities[randomIndex]];
+    if(cards.length > 0 && searchRandom){
+        cards = [cards[getRandomInt(cards.length)]];
     }
     res.render('decks', {cards, availableCards, card, deck, souls, rarities:searchRarities, searchRarity, searchRandom, player});
 }
@@ -243,10 +248,13 @@ module.exports.addCard = async function(req, res){
 }
 
 //profile
-module.exports.viewProfile = async function(req, res){
+module.exports.viewProfile = async function(req, res, next){
     const card = await Card.findByPk(req.params.id, {
         include: 'players',
     });
+    if (!card) {
+        return next(createError(404, 'Card not found'));
+    }
     res.render('profile', {card})
 }
 

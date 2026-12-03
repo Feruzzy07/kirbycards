@@ -6,8 +6,27 @@ const Sequelize = require('sequelize');
 const process = require('process');
 const basename = path.basename(__filename);
 const env = process.env.NODE_ENV || 'development';
-const config = require(__dirname + '/../config/config.json')[env];
+const configPath = path.join(__dirname, '../config/config.json');
 const db = {};
+
+// config.json is gitignored and held the old Postgres connection. When it is
+// missing, or names an environment that is not defined, use a local SQLite
+// file so the site can still boot.
+let config;
+if (fs.existsSync(configPath)) {
+  config = require(configPath)[env];
+}
+if (!config) {
+  const dataDir = path.join(__dirname, '../data');
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  config = {
+    dialect: 'sqlite',
+    storage: path.join(dataDir, 'kirbycards.sqlite'),
+    logging: false
+  };
+}
 
 let sequelize;
 if (config.use_env_variable) {
