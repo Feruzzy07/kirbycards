@@ -1,3 +1,7 @@
+.form-error {
+  color: #ffd000;
+  font-weight: bold;
+}
 body {
   padding: 50px;
   font: 14px "Gill Sans", sans-serif;

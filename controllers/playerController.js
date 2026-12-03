@@ -1,3 +1,5 @@
+const createError = require('http-errors');
+const { Op } = require('sequelize');
 const {Player, Card, PlayerCards, Deck, DeckCards} = require('../models')
 const souls = ['Kindness', 'Bravery'];
 
@@ -18,10 +20,13 @@ module.exports.DeckProfile = async function(req, res){
     res.render('/decks', {player});
 }
 //profile
-module.exports.viewProfile = async function(req, res){
+module.exports.viewProfile = async function(req, res, next){
     const player = await Player.findByPk(req.params.id, {
         include: 'cards'
     });
+    if (!player) {
+        return next(createError(404, 'Player not found'));
+    }
     const cards = await Card.findAll();
     let availableCards = [];
     for (let i=0; i<cards.length; i++){
@@ -69,7 +74,7 @@ module.exports.updatePlayer = async function(req,res){
             id: req.params.id
         }
     });
-    res.redirect(`/players/profile/${req.params.id}`, {player});
+    res.redirect(`/players/profile/${req.params.id}`);
 }
 
 //delete
@@ -153,6 +158,51 @@ module.exports.removeCard = async function(req, res){
         }
     });
     res.redirect(`/players/profile/${req.params.playerId}`);
+}
+
+module.exports.signIn = async function(req, res){
+    const login = (req.body.login || '').trim();
+    const pass = req.body.pass || '';
+    const player = await Player.findOne({
+        where: {
+            password: pass,
+            [Op.or]: [{ username: login }, { email: login }]
+        }
+    });
+    if (!player) {
+        return res.status(401).render('signin', { error: 'Unknown username or password.' });
+    }
+    res.redirect(`/players/profile/${player.id}`);
+}
+
+module.exports.register = async function(req, res){
+    const username = (req.body.username || '').trim();
+    const mail = (req.body.mail || '').trim();
+    const mailconfirm = (req.body.mailconfirm || '').trim();
+    const password = req.body.password || '';
+    const passwordconfirm = req.body.passwordconfirm || '';
+
+    if (!username || !mail || !password) {
+        return res.status(400).render('register', { error: 'Username, email, and password are required.' });
+    }
+    if (mail !== mailconfirm) {
+        return res.status(400).render('register', { error: 'The confirmation emails do not match.' });
+    }
+    if (password !== passwordconfirm) {
+        return res.status(400).render('register', { error: 'The passwords do not match.' });
+    }
+
+    const existing = await Player.findOne({ where: { username } });
+    if (existing) {
+        return res.status(400).render('register', { error: 'That username is already taken.' });
+    }
+
+    const player = await Player.create({
+        username,
+        password,
+        email: mail
+    });
+    res.redirect(`/players/profile/${player.id}`);
 }
 
 function playerHasCard(player, card){

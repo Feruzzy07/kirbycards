@@ -4,10 +4,37 @@ const cardController = require('../controllers/cardController.js');
 const playerController = require('../controllers/playerController.js');
 const otherController = require('../controllers/otherController.js');
 
+// Express 4 does not catch rejected promises from async controllers. An
+// unhandled rejection kills the process, so every route is wrapped.
+function wrap(fn) {
+    return function(req, res, next) {
+        try {
+            const result = fn(req, res, next);
+            if (result && typeof result.catch === 'function') {
+                result.catch(next);
+            }
+        } catch (err) {
+            next(err);
+        }
+    };
+}
+
+['get', 'post', 'put', 'delete'].forEach(function(method) {
+    const original = router[method].bind(router);
+    router[method] = function(path) {
+        const handlers = Array.prototype.slice.call(arguments, 1).map(function(handler) {
+            return typeof handler === 'function' ? wrap(handler) : handler;
+        });
+        return original.apply(router, [path].concat(handlers));
+    };
+});
+
 /* GET home page. */
 router.get('/', cardController.index);
 router.get('/signin', cardController.signin);
+router.post('/signin', playerController.signIn);
 router.get('/register', cardController.register);
+router.post('/register', playerController.register);
 router.get('/staff', cardController.staff);
 router.get('/legal', cardController.legal);
 router.get('/mail', cardController.mail);
@@ -34,7 +61,10 @@ router.get('/decks/:id', cardController.viewAllDeck);
 router.get('/decks', cardController.viewDeck);
 router.get('/edit/:id', cardController.renderEditForm);
 router.post('/edit/:id', cardController.updateCard);
-router.get('delete/:id', cardController.deleteCard);
+router.get('/delete/:id', cardController.deleteCard);
+router.get('/profile', function(req, res) {
+    res.redirect('/players');
+});
 router.get('/add', cardController.renderAddForm);
 router.post('/add', cardController.addCard);
 router.get('/cards/profile/:id', cardController.viewProfile);
